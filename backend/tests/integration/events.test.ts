@@ -3,7 +3,12 @@ import { createApp } from '../../src/app';
 import { seedAdmin } from '../../prisma/seed';
 import { PrismaUserRepository } from '../../src/repositories/user.repository';
 import { BcryptPasswordHasher } from '../../src/services/auth.service';
-import { disconnectTestDb, getTestPrisma, resetTestDb } from '../helpers/testDb';
+import {
+  disconnectTestDb,
+  getTestPrisma,
+  resetEventsAndBookingsDb,
+  resetTestDb,
+} from '../helpers/testDb';
 
 const TEST_JWT_SECRET = 'test-jwt-secret-key-at-least-16-chars';
 
@@ -61,9 +66,13 @@ describe('Events API (Part C)', () => {
       });
   }
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     await resetTestDb();
     await seedAndLoginTokens();
+  });
+
+  beforeEach(async () => {
+    await resetEventsAndBookingsDb();
   });
 
   afterAll(async () => {
