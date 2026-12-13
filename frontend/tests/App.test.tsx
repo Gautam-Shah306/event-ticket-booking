@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import App from '../src/App';
 
 describe('App', () => {
-  it('renders the application heading', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('redirects signed-out visitors to the sign in page', async () => {
     render(<App />);
-    expect(
-      screen.getByRole('heading', { name: 'Event Ticket Booking System' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });
