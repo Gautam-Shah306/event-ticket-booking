@@ -6,12 +6,13 @@ A full-stack Event Ticket Booking System built with strict Test-Driven Developme
 
 Implemented so far:
 
-- PostgreSQL 16 Docker Compose setup (`event_booking_dev` and `event_booking_test` databases)
-- Backend walking skeleton (`GET /api/health`, JSON `404 NOT_FOUND`, `400 VALIDATION_ERROR` on malformed JSON, `413 PAYLOAD_TOO_LARGE` on oversized bodies, sanitized `500 INTERNAL_ERROR`, and `CORS_ORIGIN` restriction)
-- Frontend React + Vite + Tailwind CSS v4 + Vitest scaffold
-- GitHub Actions CI pipeline for lint, typecheck, test coverage, and build
+- **Database & Migrations:** PostgreSQL 16 via Docker Compose (`event_booking_dev` and `event_booking_test`) with committed Prisma `User` and `Event` migration, case-insensitive uniqueness indexes, and non-negative check constraints.
+- **Authentication & Seed:** `POST /api/auth/register`, `POST /api/auth/login`, bcrypt password hashing (8 char min, 72 byte max), HS256-only JWT verification, `requireAdmin` guard, and idempotent `prisma/seed.ts` admin seeding from env vars.
+- **Events API:** `POST /api/events`, `GET /api/events` (upcoming, soonest first), `GET /api/events/search` (`name`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice`), `PUT /api/events/:id` (partial updates without modifying seats), `DELETE /api/events/:id`, and `POST /api/events/:id/add-seats` (atomic increment).
+- **Error Handling & Security:** Startup env validation (`src/config/env.ts`), `CORS_ORIGIN` restriction, JSON `400 VALIDATION_ERROR` (including malformed JSON), `401`/`403`/`404`/`409`, `413 PAYLOAD_TOO_LARGE` (100kb limit), and sanitized `500 INTERNAL_ERROR`.
+- **Frontend & CI:** React + Vite + Tailwind CSS v4 + Vitest scaffold and GitHub Actions CI running `npm ci`, Prisma generate/migrate, lint, typecheck, test coverage gates (80% global, 90% backend services), and build.
 
-- **Planned Architecture & API Contract:** See [`docs/DESIGN.md`](docs/DESIGN.md).
+- **Architecture & API Contract:** See [`docs/DESIGN.md`](docs/DESIGN.md).
 - **Governance & Rules:** See [`docs/AGENT-RULES.md`](docs/AGENT-RULES.md) and [`docs/frontend-design-rules.md`](docs/frontend-design-rules.md).
 
 ## Tech Stack
@@ -35,7 +36,7 @@ From the repository root:
 docker compose up -d
 ```
 
-This starts PostgreSQL 16 on `localhost:5432` and provisions both `event_booking_dev` and `event_booking_test` databases.
+This starts PostgreSQL 16 on `127.0.0.1:5432` and provisions both `event_booking_dev` and `event_booking_test` databases.
 
 ### 2. Backend Setup
 
@@ -43,6 +44,9 @@ This starts PostgreSQL 16 on `localhost:5432` and provisions both `event_booking
 cd backend
 cp .env.example .env
 npm ci
+npx prisma generate
+npx prisma migrate deploy
+npx tsx prisma/seed.ts
 ```
 
 Available scripts in `backend/`:
@@ -51,8 +55,8 @@ Available scripts in `backend/`:
 - `npm run build` — Compile TypeScript into `dist/`
 - `npm run lint` — Run ESLint
 - `npm run typecheck` — Run `tsc --noEmit`
-- `npm test` — Run Jest test suite
-- `npm run test:coverage` — Run Jest with coverage report
+- `npm test` — Run Jest test suite (uses `TEST_DATABASE_URL` ending in `_test`)
+- `npm run test:coverage` — Run Jest with R9 coverage thresholds
 
 ### 3. Frontend Setup
 
@@ -69,7 +73,7 @@ Available scripts in `frontend/`:
 - `npm run lint` — Run ESLint
 - `npm run typecheck` — Run `tsc --noEmit`
 - `npm test` — Run Vitest test suite
-- `npm run test:coverage` — Run Vitest with V8 coverage report
+- `npm run test:coverage` — Run Vitest with V8 coverage thresholds
 
 ## Screenshots
 
@@ -85,7 +89,7 @@ _Application UI screenshots will be added once the frontend feature pages are im
 ### How AI Was Used
 
 1. **Planning & Prompt Structuring (Claude):** Reviewed requirements and structured the work into incremental milestones with explicit architecture and security guardrails.
-2. **Design & Implementation (Antigravity):** Authored `docs/DESIGN.md`, configured PostgreSQL via Docker Compose, pinned exact npm dependencies with lockfiles, created the GitHub Actions CI pipeline, and implemented the walking skeleton (`GET /api/health`, `400` malformed JSON, `404`, `413`, sanitized `500`, and `CORS_ORIGIN` restriction).
+2. **Design & Implementation (Antigravity):** Authored `docs/DESIGN.md`, configured PostgreSQL via Docker Compose and Prisma migrations, implemented Auth, seed, and Events endpoints under TDD, configured Jest/Vitest coverage gates, and verified builds and CI.
 
 ### Reflection on Workflow Impact
 

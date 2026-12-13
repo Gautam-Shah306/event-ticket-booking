@@ -79,6 +79,9 @@ erDiagram
 ### Data Integrity & Concurrency Rules
 
 - **`User.role`:** Always `USER` on public registration. `ADMIN` accounts are created only via a database seed script (`prisma/seed.ts`).
+- **Implemented scope:** Health, Auth (`register`, `login`, HS256 JWT middleware, `requireAdmin`, `prisma/seed.ts`), and Events (`create`, `list`, `search`, `update`, `delete`, `add-seats`) are implemented with Prisma `User` and `Event` models and migrations. Booking endpoints and the `Booking` model remain planned for the next milestone.
+- **Database constraints:** PostgreSQL migration enforces unique `User.email` (`LOWER("email")`), unique `Event.eventCode` (`UPPER("eventCode")`), `CHECK ("pricePaise" >= 0)`, and `CHECK ("seatsAvailable" >= 0)`.
+- **Startup & Test DB Guards:** `src/config/env.ts` validates required env vars at server startup (`PORT`, `DATABASE_URL`, `JWT_SECRET` min 16 chars, `JWT_EXPIRES_IN`, `CORS_ORIGIN`). Integration tests enforce `assertTestDatabaseUrl` (`*_test` database only) and truncate tables between tests.
 - **`Event.eventCode`:** Normalized to trimmed uppercase before uniqueness checks and persistence, guaranteeing case-insensitive uniqueness.
 - **`Event.startsAt`:** Stored in UTC. Creating or updating an event with `startsAt <= now` is rejected with `400 VALIDATION_ERROR`. Booking an event or cancelling a booking when `startsAt <= now` is rejected with `409 CONFLICT`.
 - **Atomic seat decrement on booking:** Executed inside a single database transaction using a conditional update (`UPDATE events SET seats_available = seats_available - :tickets WHERE id = :id AND seats_available >= :tickets`) so concurrent requests cannot oversell seats.
