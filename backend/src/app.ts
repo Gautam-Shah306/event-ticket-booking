@@ -1,11 +1,20 @@
+import type { PrismaClient } from '@prisma/client';
 import cors from 'cors';
-import express, { type Express } from 'express';
+import express, { type Express, type RequestHandler } from 'express';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { healthRouter } from './routes/health.routes';
 
+export interface AuthGuards {
+  authenticate: RequestHandler;
+  requireAdmin: RequestHandler;
+}
+
 export interface CreateAppOptions {
-  registerExtraRoutes?: (app: Express) => void;
+  registerExtraRoutes?: (app: Express, guards: AuthGuards) => void;
   corsOrigin?: string;
+  prisma?: PrismaClient;
+  jwtSecret?: string;
+  jwtExpiresIn?: string;
 }
 
 export function createApp(options?: CreateAppOptions): Express {
@@ -20,7 +29,8 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/api/health', healthRouter);
-  options?.registerExtraRoutes?.(app);
+  const noopGuard: RequestHandler = (_req, _res, next) => next();
+  options?.registerExtraRoutes?.(app, { authenticate: noopGuard, requireAdmin: noopGuard });
 
   app.use(notFoundHandler);
   app.use(errorHandler);
