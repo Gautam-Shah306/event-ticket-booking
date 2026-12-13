@@ -1,9 +1,10 @@
 import 'dotenv/config';
 import { createApp } from './app';
+import { parseEnv } from './config/env';
 
-const port = Number(process.env.PORT ?? 4000);
-const app = createApp();
+const env = parseEnv();
+const app = createApp({ corsOrigin: env.CORS_ORIGIN });
 
-app.listen(port, () => {
-  console.log(`Server listening on port ${port}`);
+app.listen(env.PORT, () => {
+  console.log(`Server listening on port ${env.PORT}`);
 });
