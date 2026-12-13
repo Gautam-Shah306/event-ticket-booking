@@ -79,12 +79,12 @@ erDiagram
 ### Data Integrity & Concurrency Rules
 
 - **`User.role`:** Always `USER` on public registration. `ADMIN` accounts are created only via a database seed script (`prisma/seed.ts`).
-- **Implemented scope:** Health, Auth (`register`, `login`, HS256 JWT middleware, `requireAdmin`, `prisma/seed.ts`), and Events (`create`, `list`, `search`, `update`, `delete`, `add-seats`) are implemented with Prisma `User` and `Event` models and migrations. Booking endpoints and the `Booking` model remain planned for the next milestone.
-- **Database constraints:** PostgreSQL migration enforces unique `User.email` (`LOWER("email")`), unique `Event.eventCode` (`UPPER("eventCode")`), `CHECK ("pricePaise" >= 0)`, and `CHECK ("seatsAvailable" >= 0)`.
+- **Implemented scope:** All backend endpoints (`GET /api/health`, `POST /api/auth/*`, `/api/events*`, and `/api/bookings*`) and Prisma models (`User`, `Event`, `Booking`) with migrations and `prisma/seed.ts` are implemented. The frontend SPA feature pages remain planned for upcoming prompts.
+- **Database constraints:** PostgreSQL migrations enforce unique `User.email` (`LOWER("email")`), unique `Event.eventCode` (`UPPER("eventCode")`), `CHECK ("pricePaise" >= 0 AND "pricePaise" <= 10000000)`, `CHECK ("seatsAvailable" >= 0 AND "seatsAvailable" <= 100000)`, `CHECK ("tickets" >= 1)`, `CHECK ("totalPricePaise" >= 0)`, `BIGINT` `totalPricePaise` (returned as a safe JSON number), `ON DELETE RESTRICT` foreign keys on `Booking`, and indexes on `Booking(userId)` and `Booking(eventId)`.
 - **Startup & Test DB Guards:** `src/config/env.ts` validates required env vars at server startup (`PORT`, `DATABASE_URL`, `JWT_SECRET` min 16 chars, `JWT_EXPIRES_IN`, `CORS_ORIGIN`). Integration tests enforce `assertTestDatabaseUrl` (`*_test` database only) and truncate tables between tests.
 - **`Event.eventCode`:** Normalized to trimmed uppercase before uniqueness checks and persistence, guaranteeing case-insensitive uniqueness.
 - **`Event.startsAt`:** Stored in UTC. Creating or updating an event with `startsAt <= now` is rejected with `400 VALIDATION_ERROR`. Booking an event or cancelling a booking when `startsAt <= now` is rejected with `409 CONFLICT`.
-- **Atomic seat decrement on booking:** Executed inside a single database transaction using a conditional update (`UPDATE events SET seats_available = seats_available - :tickets WHERE id = :id AND seats_available >= :tickets`) so concurrent requests cannot oversell seats.
+- **Atomic seat decrement on booking:** Executed inside a single database transaction using a conditional update (`UPDATE "Event" SET "seatsAvailable" = "seatsAvailable" - :tickets WHERE id = :id AND "seatsAvailable" >= :tickets AND "startsAt" > :now`) so concurrent requests cannot oversell seats or book started events, and booking insert failures roll back the seat decrement.
 - **Atomic cancellation:** Executed inside a single database transaction that conditionally transitions `status` from `CONFIRMED` to `CANCELLED` (`WHERE id = :id AND status = 'CONFIRMED'`) and increments `seatsAvailable` by `tickets`. Prevents double-cancellation races.
 - **Event deletion guard:** Deleting an event that has **any** booking record (whether `CONFIRMED` or `CANCELLED`) returns `409 CONFLICT`.
 
@@ -338,12 +338,12 @@ Booking response DTO shape:
     ```json
     { "tickets": 2 }
     ```
-    - `tickets`: strict JSON integer `>= 1` (rejects floats, strings, zero, negatives)
+    - `tickets`: strict JSON integer `1 <= tickets <= 100000` (rejects floats, strings, zero, negatives)
   - **Transactional Behavior:**
     1. Load event (`404` if not found).
     2. Reject if `event.startsAt <= now` (`409` — event already started/past).
-    3. Conditionally decrement `seatsAvailable` (`seatsAvailable >= tickets`) (`409` if insufficient seats).
-    4. Create `Booking` with `userId` from JWT, `tickets`, `totalPricePaise = event.pricePaise * tickets`, `status = "CONFIRMED"`, `bookedAt = now`.
+    3. Conditionally decrement `seatsAvailable` (`seatsAvailable >= tickets` and `startsAt > now`) (`409` if insufficient seats or started).
+    4. Create `Booking` with `userId` from JWT, `tickets`, `totalPricePaise = event.pricePaise * tickets`, `status = "CONFIRMED"`, `bookedAt = now` (rolled back atomically if insert fails).
   - **Response `201`:** `{ "booking": <BookingDTO> }`
   - **Errors:** `400`, `401`, `404`, `409`
 
