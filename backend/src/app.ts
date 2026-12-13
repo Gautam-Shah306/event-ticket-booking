@@ -5,6 +5,7 @@ import { healthRouter } from './routes/health.routes';
 
 export interface CreateAppOptions {
   registerExtraRoutes?: (app: Express) => void;
+  corsOrigin?: string;
 }
 
 export function createApp(options?: CreateAppOptions): Express {
