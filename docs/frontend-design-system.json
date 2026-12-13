@@ -1,0 +1,330 @@
+{
+  "design_system": {
+    "name": "Calm Functional Minimalism",
+    "version": "1.0.0",
+    "type": "product_agnostic",
+    "purpose": "A reusable visual and interaction design language for creating clear, flexible, content-focused digital products.",
+
+    "design_philosophy": {
+      "core_principle": "Keep the interface visually quiet while making the product's functionality clear and accessible.",
+      "priorities": [
+        "clarity",
+        "usability",
+        "consistency",
+        "content_hierarchy",
+        "functional_simplicity",
+        "flexibility"
+      ],
+      "principles": [
+        {
+          "name": "content_first",
+          "rule": "Prioritize the user's primary content over interface decoration."
+        },
+        {
+          "name": "visual_restraint",
+          "rule": "Use decorative elements only when they improve comprehension, hierarchy, or usability."
+        },
+        {
+          "name": "progressive_disclosure",
+          "rule": "Reveal secondary complexity when it becomes relevant to the user's task."
+        },
+        {
+          "name": "structural_consistency",
+          "rule": "Use consistent spacing, alignment, interaction patterns, and component behavior."
+        },
+        {
+          "name": "contextual_functionality",
+          "rule": "Present actions close to the content or task they affect."
+        },
+        {
+          "name": "flexible_structure",
+          "rule": "Provide enough structure to guide users without imposing unnecessary rigidity."
+        },
+        {
+          "name": "purposeful_feedback",
+          "rule": "Communicate system state changes clearly without unnecessary interruption."
+        }
+      ]
+    },
+
+    "visual_language": {
+      "character": [
+        "minimal",
+        "understated",
+        "clear",
+        "structured",
+        "approachable",
+        "content_oriented"
+      ],
+      "visual_noise": "low",
+      "decoration": "purpose_driven",
+      "depth": "restrained",
+      "visual_hierarchy": "strong",
+      "whitespace": "intentional",
+      "consistency": "high"
+    },
+
+    "color_system": {
+      "strategy": "semantic_and_theme_agnostic",
+      "principles": [
+        "Use a neutral foundation for primary surfaces.",
+        "Maintain readable foreground and background contrast.",
+        "Use accent colors to communicate meaning or interaction.",
+        "Do not rely on color alone to communicate information.",
+        "Keep decorative color subordinate to content."
+      ],
+      "tokens": {
+        "surface_primary": null,
+        "surface_secondary": null,
+        "surface_elevated": null,
+        "text_primary": null,
+        "text_secondary": null,
+        "text_muted": null,
+        "border_subtle": null,
+        "border_strong": null,
+        "accent_primary": null,
+        "accent_hover": null,
+        "focus_indicator": null,
+        "status_success": null,
+        "status_warning": null,
+        "status_error": null,
+        "status_info": null
+      },
+      "token_policy": "Resolve color values for the target product and brand. Preserve semantic roles even when the palette changes."
+    },
+
+    "typography": {
+      "philosophy": "Readable, hierarchical, and restrained.",
+      "principles": [
+        "Use a limited and coherent type system.",
+        "Make hierarchy apparent through size, weight, spacing, and placement.",
+        "Optimize body text for comfortable reading.",
+        "Use specialized typefaces only when they serve a clear purpose."
+      ],
+      "roles": {
+        "display": null,
+        "heading": null,
+        "body": null,
+        "label": null,
+        "metadata": null,
+        "code": null
+      },
+      "requirements": {
+        "consistent_scale": true,
+        "readable_line_height": true,
+        "responsive_sizing": true,
+        "clear_hierarchy": true
+      }
+    },
+
+    "layout_system": {
+      "philosophy": "Organize content according to task importance, relationships, and reading order.",
+      "principles": [
+        "Establish a clear primary content area.",
+        "Align related elements consistently.",
+        "Use whitespace to separate conceptual groups.",
+        "Avoid unnecessary containers around every element.",
+        "Adapt layout to content and screen size.",
+        "Keep primary tasks visually prominent."
+      ],
+      "grid": {
+        "type": "adaptive",
+        "alignment": "consistent",
+        "columns": "determined_by_product_requirements",
+        "responsive": true
+      },
+      "spacing": {
+        "system": "consistent_scale",
+        "relationships": "related_elements_closer_than_unrelated_elements",
+        "density": "configurable"
+      },
+      "containers": {
+        "use_when": "They establish meaningful grouping or improve usability.",
+        "avoid_when": "They merely decorate content without adding structure."
+      }
+    },
+
+    "information_architecture": {
+      "philosophy": "Make information easy to locate, understand, and act upon.",
+      "principles": [
+        "Group related information.",
+        "Establish meaningful hierarchy.",
+        "Keep navigation labels understandable.",
+        "Make the current location or context clear.",
+        "Provide predictable routes to important functions.",
+        "Avoid exposing unnecessary complexity simultaneously."
+      ],
+      "navigation": {
+        "pattern": "determined_by_product_structure",
+        "hierarchy": "explicit_when_needed",
+        "current_location": "clearly_indicated",
+        "consistency": "high"
+      }
+    },
+
+    "component_system": {
+      "philosophy": "Use reusable components with predictable appearance and behavior.",
+      "principles": [
+        "Reuse established patterns.",
+        "Keep component appearance consistent with semantic purpose.",
+        "Support clear interaction states.",
+        "Avoid unnecessary visual complexity.",
+        "Make components adaptable to different contexts."
+      ],
+      "component_categories": [
+        "navigation",
+        "actions",
+        "inputs",
+        "content",
+        "data_display",
+        "feedback",
+        "overlays"
+      ],
+      "component_policy": {
+        "reuse": true,
+        "semantic_consistency": true,
+        "contextual_adaptation": true,
+        "arbitrary_variation": false
+      }
+    },
+
+    "interaction_design": {
+      "philosophy": "Make interactions predictable, efficient, and understandable.",
+      "principles": [
+        "Provide clear affordances for interactive elements.",
+        "Keep actions close to their relevant context.",
+        "Prefer direct interaction when it improves usability.",
+        "Use progressive disclosure for secondary actions.",
+        "Minimize unnecessary navigation and interruption.",
+        "Preserve user input during recoverable errors."
+      ],
+      "interaction_patterns": {
+        "inline_actions": "use_when_contextually_appropriate",
+        "contextual_menus": "use_for_secondary_actions",
+        "keyboard_support": "provide_where_appropriate",
+        "drag_and_drop": "use_only_when_it_improves_the_task",
+        "confirmation": "reserve_for_destructive_or_high_impact_actions"
+      }
+    },
+
+    "information_density": {
+      "philosophy": "Show enough information to support the task without overwhelming the user.",
+      "default": "moderate",
+      "adjustment": "based_on_task_complexity_and_user_needs",
+      "principles": [
+        "Prioritize frequently used information.",
+        "Keep secondary information visually subordinate.",
+        "Use progressive disclosure when appropriate.",
+        "Avoid excessive empty space when it harms task efficiency.",
+        "Avoid excessive density when it harms comprehension."
+      ]
+    },
+
+    "feedback_and_states": {
+      "required_states": [
+        "default",
+        "hover",
+        "focus",
+        "active",
+        "disabled",
+        "loading",
+        "empty",
+        "success",
+        "warning",
+        "error"
+      ],
+      "principles": [
+        "Make the system's current state understandable.",
+        "Provide feedback after meaningful actions.",
+        "Explain errors in actionable language.",
+        "Distinguish unavailable actions from broken functionality.",
+        "Use non-disruptive feedback when possible.",
+        "Provide recovery paths when an action fails."
+      ]
+    },
+
+    "accessibility": {
+      "philosophy": "Make the interface usable by people with different abilities and interaction preferences.",
+      "requirements": [
+        "Sufficient text and interface contrast.",
+        "Visible keyboard focus.",
+        "Semantic structure.",
+        "Accessible names for interactive controls.",
+        "Keyboard operability.",
+        "Clear error identification.",
+        "Responsive text and layouts.",
+        "Information not communicated by color alone."
+      ],
+      "standard": "Target WCAG 2.2 AA where applicable."
+    },
+
+    "responsive_behavior": {
+      "philosophy": "Preserve hierarchy and task usability across screen sizes.",
+      "principles": [
+        "Prioritize essential content on smaller screens.",
+        "Adapt navigation to available space.",
+        "Maintain comfortable touch targets.",
+        "Avoid unnecessary horizontal scrolling.",
+        "Preserve access to primary actions.",
+        "Adapt density to device capabilities."
+      ]
+    },
+
+    "motion_and_effects": {
+      "philosophy": "Motion should clarify state, continuity, or cause and effect.",
+      "animation": "subtle_and_purposeful",
+      "transitions": "consistent",
+      "decorative_motion": "minimal",
+      "reduced_motion": "supported"
+    },
+
+    "brand_independence": {
+      "fixed": [
+        "design_principles",
+        "interaction_consistency",
+        "information_hierarchy",
+        "accessibility_requirements",
+        "semantic_token_roles"
+      ],
+      "configurable": [
+        "color_palette",
+        "font_families",
+        "border_radius",
+        "component_geometry",
+        "layout_patterns",
+        "information_density",
+        "iconography",
+        "brand_expression",
+        "motion_character"
+      ],
+      "rule": "Adapt visual expression to the target product without compromising the underlying usability principles."
+    },
+
+    "product_adaptation": {
+      "product_type": null,
+      "target_users": [],
+      "primary_tasks": [],
+      "content_types": [],
+      "operational_constraints": [],
+      "brand_identity": null,
+      "density_preference": null,
+      "platforms": [],
+      "special_accessibility_needs": []
+    },
+
+    "design_validation": {
+      "evaluate": [
+        "visual_hierarchy",
+        "task_clarity",
+        "navigation_predictability",
+        "interaction_consistency",
+        "content_readability",
+        "responsive_behavior",
+        "accessibility",
+        "error_recovery",
+        "unnecessary_visual_complexity"
+      ],
+      "success_criterion": "The product feels coherent and easy to use without requiring it to resemble any particular reference product."
+    }
+  }
+}
