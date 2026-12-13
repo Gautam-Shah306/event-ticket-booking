@@ -1,6 +1,11 @@
-import type { NextFunction, Request, Response } from 'express';
-import type { AuthTokenPayload, Clock, PublicUser } from '../types/auth';
+import bcrypt from 'bcryptjs';
+import jwt, { type SignOptions } from 'jsonwebtoken';
 import type { UserRepository } from '../repositories/user.repository';
+import type { AuthTokenPayload, Clock, PublicUser, UserRecord } from '../types/auth';
+import { ConflictError, UnauthorizedError } from '../utils/errors';
+
+// Precomputed bcrypt hash so unknown-email logins still execute constant-shape comparison work.
+const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8z3lO9sY0W9y9s9n5s9x9k9x9k9x9O';
 
 export interface PasswordHasher {
   hash(plain: string): Promise<string>;
@@ -8,12 +13,14 @@ export interface PasswordHasher {
 }
 
 export class BcryptPasswordHasher implements PasswordHasher {
-  async hash(_plain: string): Promise<string> {
-    throw new Error('Not implemented');
+  constructor(private readonly rounds = 10) {}
+
+  async hash(plain: string): Promise<string> {
+    return bcrypt.hash(plain, this.rounds);
   }
 
-  async verify(_plain: string, _hash: string): Promise<boolean> {
-    throw new Error('Not implemented');
+  async verify(plain: string, hash: string): Promise<boolean> {
+    return bcrypt.compare(plain, hash);
   }
 }
 
@@ -24,49 +31,116 @@ export interface TokenService {
 
 export class JwtTokenService implements TokenService {
   constructor(
-    private readonly _secret: string,
-    private readonly _expiresIn: string,
+    private readonly secret: string,
+    private readonly expiresIn: string,
   ) {}
 
-  sign(_payload: AuthTokenPayload): string {
-    throw new Error('Not implemented');
+  private assertSecret(): string {
+    if (!this.secret) {
+      throw new Error('JWT_SECRET is required');
+    }
+    return this.secret;
   }
 
-  verify(_token: string): AuthTokenPayload {
-    throw new Error('Not implemented');
+  sign(payload: AuthTokenPayload): string {
+    const options: SignOptions = {
+      algorithm: 'HS256',
+      expiresIn: this.expiresIn as SignOptions['expiresIn'],
+    };
+    return jwt.sign(payload, this.assertSecret(), options);
   }
+
+  verify(token: string): AuthTokenPayload {
+    try {
+      const decoded = jwt.verify(token, this.assertSecret(), {
+        algorithms: ['HS256'],
+      });
+      if (typeof decoded !== 'object' || decoded === null) {
+        throw new UnauthorizedError('Invalid token');
+      }
+      const { sub, email, role } = decoded as Partial<AuthTokenPayload>;
+      if (
+        typeof sub !== 'string' ||
+        typeof email !== 'string' ||
+        (role !== 'USER' && role !== 'ADMIN')
+      ) {
+        throw new UnauthorizedError('Invalid token payload');
+      }
+      return { sub, email, role };
+    } catch {
+      throw new UnauthorizedError('Invalid or expired token');
+    }
+  }
+}
+
+function toPublicUser(user: UserRecord): PublicUser {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+  };
 }
 
 export class AuthService {
   constructor(
-    private readonly _userRepo: UserRepository,
-    private readonly _hasher: PasswordHasher,
-    private readonly _tokenService: TokenService,
+    private readonly userRepo: UserRepository,
+    private readonly hasher: PasswordHasher,
+    private readonly tokenService: TokenService,
     private readonly _clock: Clock = () => new Date(),
   ) {}
 
-  async register(_input: {
+  async register(input: {
     name: string;
     email: string;
     password: string;
   }): Promise<{ token: string; user: PublicUser }> {
-    throw new Error('Not implemented');
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const existing = await this.userRepo.findByEmail(normalizedEmail);
+    if (existing) {
+      throw new ConflictError('Email is already registered');
+    }
+
+    const passwordHash = await this.hasher.hash(input.password);
+    const created = await this.userRepo.create({
+      email: normalizedEmail,
+      name: input.name.trim(),
+      passwordHash,
+      role: 'USER',
+    });
+
+    const token = this.tokenService.sign({
+      sub: created.id,
+      email: created.email,
+      role: created.role,
+    });
+
+    return { token, user: toPublicUser(created) };
   }
 
-  async login(_input: {
+  async login(input: {
     email: string;
     password: string;
   }): Promise<{ token: string; user: PublicUser }> {
-    throw new Error('Not implemented');
+    const normalizedEmail = input.email.trim().toLowerCase();
+    const user = await this.userRepo.findByEmail(normalizedEmail);
+
+    if (!user) {
+      await this.hasher.verify(input.password, DUMMY_BCRYPT_HASH);
+      throw new UnauthorizedError('Invalid email or password');
+    }
+
+    const valid = await this.hasher.verify(input.password, user.passwordHash);
+    if (!valid) {
+      throw new UnauthorizedError('Invalid email or password');
+    }
+
+    const token = this.tokenService.sign({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
+
+    return { token, user: toPublicUser(user) };
   }
-}
-
-export function createAuthenticateMiddleware(_tokenService: TokenService) {
-  return (_req: Request, _res: Response, next: NextFunction): void => {
-    next(new Error('Not implemented'));
-  };
-}
-
-export function requireAdmin(_req: Request, _res: Response, next: NextFunction): void {
-  next(new Error('Not implemented'));
 }

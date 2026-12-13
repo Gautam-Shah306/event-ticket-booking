@@ -1,8 +1,19 @@
 import type { PrismaClient } from '@prisma/client';
 import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
+import { AuthController } from './controllers/auth.controller';
+import { createAuthenticateMiddleware, requireAdmin } from './middleware/auth.middleware';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { getPrismaClient } from './repositories/prisma';
+import { PrismaUserRepository } from './repositories/user.repository';
+import { createAuthRouter } from './routes/auth.routes';
 import { healthRouter } from './routes/health.routes';
+import {
+  AuthService,
+  BcryptPasswordHasher,
+  JwtTokenService,
+} from './services/auth.service';
+import type { Clock } from './types/auth';
 
 export interface AuthGuards {
   authenticate: RequestHandler;
@@ -15,6 +26,7 @@ export interface CreateAppOptions {
   prisma?: PrismaClient;
   jwtSecret?: string;
   jwtExpiresIn?: string;
+  clock?: Clock;
 }
 
 export function createApp(options?: CreateAppOptions): Express {
@@ -28,9 +40,22 @@ export function createApp(options?: CreateAppOptions): Express {
   app.use(cors({ origin: allowedOrigins }));
   app.use(express.json({ limit: '100kb' }));
 
+  const prisma = options?.prisma ?? getPrismaClient();
+  const clock = options?.clock ?? (() => new Date());
+  const jwtSecret = options?.jwtSecret ?? process.env.JWT_SECRET ?? '';
+  const jwtExpiresIn = options?.jwtExpiresIn ?? process.env.JWT_EXPIRES_IN ?? '1d';
+
+  const userRepo = new PrismaUserRepository(prisma);
+  const passwordHasher = new BcryptPasswordHasher();
+  const tokenService = new JwtTokenService(jwtSecret, jwtExpiresIn);
+  const authService = new AuthService(userRepo, passwordHasher, tokenService, clock);
+  const authController = new AuthController(authService);
+
+  const authenticate = createAuthenticateMiddleware(tokenService);
+
   app.use('/api/health', healthRouter);
-  const noopGuard: RequestHandler = (_req, _res, next) => next();
-  options?.registerExtraRoutes?.(app, { authenticate: noopGuard, requireAdmin: noopGuard });
+  app.use('/api/auth', createAuthRouter(authController));
+  options?.registerExtraRoutes?.(app, { authenticate, requireAdmin });
 
   app.use(notFoundHandler);
   app.use(errorHandler);

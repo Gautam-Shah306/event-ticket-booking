@@ -86,6 +86,21 @@ describe('Authentication & Seed (Part B)', () => {
     });
     expect(dup.status).toBe(409);
     expect(dup.body.error.code).toBe('CONFLICT');
+
+    // Concurrent duplicate registration hits DB unique constraint (P2002 -> 409)
+    const [r1, r2] = await Promise.all([
+      request(app).post('/api/auth/register').send({
+        name: 'Race One',
+        email: 'race@example.com',
+        password: 'Password123!',
+      }),
+      request(app).post('/api/auth/register').send({
+        name: 'Race Two',
+        email: 'RACE@example.com',
+        password: 'Password123!',
+      }),
+    ]);
+    expect([r1.status, r2.status].sort()).toEqual([201, 409]);
   });
 
   it('4. invalid name, email, or password (min 8 chars, max 72 bytes) returns 400', async () => {

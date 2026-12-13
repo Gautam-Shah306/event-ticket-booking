@@ -16,6 +16,10 @@ const config: Config = {
       functions: 80,
       statements: 80,
     },
+    './src/services/**/*.ts': {
+      lines: 90,
+      branches: 90,
+    },
   },
 };
 
