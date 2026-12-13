@@ -234,11 +234,11 @@ describe('Booking flow (Part D)', () => {
     const picker = within(dialog).getByLabelText('Tickets') as HTMLInputElement;
     expect(picker).toHaveAttribute('min', '1');
     expect(picker).toHaveAttribute('max', '12');
-    expect(within(dialog).getByText(/₹1,500\.00/)).toBeInTheDocument();
+    expect(within(dialog).getByTestId('booking-total')).toHaveTextContent('₹1,500.00');
 
     await user.clear(picker);
     await user.type(picker, '3');
-    expect(within(dialog).getByText(/₹4,500\.00/)).toBeInTheDocument();
+    expect(within(dialog).getByTestId('booking-total')).toHaveTextContent('₹4,500.00');
   });
 
   it('4. successful booking confirms and updates the seat count', async () => {
