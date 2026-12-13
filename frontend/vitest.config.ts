@@ -7,12 +7,13 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     pool: 'threads',
+    fileParallelism: false,
     setupFiles: ['./tests/setup.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/main.tsx'],
+      exclude: ['src/main.tsx', 'src/types/**'],
       thresholds: {
         lines: 80,
         branches: 80,

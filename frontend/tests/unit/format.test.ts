@@ -18,12 +18,15 @@ describe('format utilities', () => {
     expect(rupeesInputToPaise('  ')).toBeUndefined();
     expect(rupeesInputToPaise('150')).toBe(15000);
     expect(rupeesInputToPaise('99.50')).toBe(9950);
+    expect(rupeesInputToPaise('-10')).toBeUndefined();
+    expect(rupeesInputToPaise('abc')).toBeUndefined();
   });
 
   it('formats UTC ISO timestamp in local readable form', () => {
     const formatted = formatLocalDateTime('2027-03-15T10:00:00.000Z');
     expect(formatted).toContain('2027');
     expect(formatted.length).toBeGreaterThan(8);
+    expect(formatLocalDateTime('invalid-date')).toBe('invalid-date');
   });
 
   it('converts local YYYY-MM-DD date to UTC ISO start/end boundaries', () => {

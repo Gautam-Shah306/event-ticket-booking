@@ -173,4 +173,33 @@ describe('My Bookings UI (Part E)', () => {
       'Cannot cancel booking after event has started',
     );
   });
+
+  it('5. renders loading, empty, and error with retry states', async () => {
+    const user = userEvent.setup();
+    let attempt = 0;
+    let resolveFirst!: (res: Response) => void;
+
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          attempt += 1;
+          if (attempt === 1) {
+            resolveFirst = resolve;
+          } else {
+            resolve(jsonResponse({ bookings: [] }));
+          }
+        }),
+    ) as unknown as typeof fetch;
+
+    renderWithRouter(['/bookings'], fetchMock);
+    expect(screen.getByRole('status')).toHaveTextContent(/Loading/i);
+
+    resolveFirst(
+      jsonResponse({ error: { code: 'INTERNAL_ERROR', message: 'Failed to load bookings' } }, 500),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load bookings');
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('No bookings yet')).toBeInTheDocument();
+  });
 });
