@@ -7,19 +7,21 @@ A full-stack Event Ticket Booking System built with strict Test-Driven Developme
 Implemented so far:
 
 - **Database & Migrations:** PostgreSQL 16 via Docker Compose (`event_booking_dev` and `event_booking_test`) with committed Prisma `User`, `Event`, and `Booking` migrations, case-insensitive uniqueness indexes, `RESTRICT` foreign keys, `BIGINT` booking totals, and database `CHECK` constraints (`pricePaise <= 10000000`, `seatsAvailable <= 100000`, `tickets >= 1`).
-- **Authentication & Seed:** `POST /api/auth/register`, `POST /api/auth/login`, bcrypt password hashing (8 char min, 72 byte max), HS256-only JWT verification, `requireAdmin` guard, and idempotent `prisma/seed.ts` admin seeding from env vars.
+- **Authentication & Seed:** `POST /api/auth/register`, `POST /api/auth/login`, bcrypt password hashing (8 char min, 72 byte max), HS256-only JWT verification, `requireAdmin` guard, idempotent `prisma/seed.ts` admin seeding, and idempotent `prisma/seed-demo.ts` sample events (including a sold-out event).
 - **Events API:** `POST /api/events`, `GET /api/events` (upcoming, soonest first), `GET /api/events/search` (`name`, `venue`, `category`, `from`, `to`, `minPrice`, `maxPrice`), `PUT /api/events/:id` (partial updates without modifying seats), `DELETE /api/events/:id` (returns `409` if any confirmed or cancelled booking exists), and `POST /api/events/:id/add-seats` (atomic increment capped at `100000`).
 - **Bookings API:** `POST /api/events/:id/book` (transactional conditional seat decrement + `totalPricePaise` locked at booking time), `GET /api/bookings/me` (caller's bookings newest first with event details), and `POST /api/bookings/:id/cancel` (atomic owner-only cancellation before event start restoring seats once).
-- **Error Handling & Security:** Startup env validation (`src/config/env.ts`), `CORS_ORIGIN` restriction, JSON `400 VALIDATION_ERROR` (including malformed JSON), `401`/`403`/`404`/`409`, `413 PAYLOAD_TOO_LARGE` (100kb limit), and sanitized `500 INTERNAL_ERROR` with injectable server-side logging.
-- **Frontend & CI:** React + Vite + Tailwind CSS v4 + Vitest scaffold and GitHub Actions CI running `npm ci`, Prisma generate/migrate, lint, typecheck, test coverage gates (80% global, 90% backend services), and build.
+- **User-Facing Frontend SPA:** React 19 + Vite + Tailwind CSS v4 + `react-router-dom` SPA implementing register/login forms, protected routes (`/events`, `/bookings`), upcoming events list with combinable search/filter & clear, ticket booking dialog (disabled when sold out or started, live ₹ total, double-click guard, `409` refresh), and My Bookings with accessible focus-trapped cancel confirmation.
+- **Error Handling & Security:** Startup env validation (`src/config/env.ts`), `CORS_ORIGIN` restriction, JSON `400 VALIDATION_ERROR`, `401`/`403`/`404`/`409`, `413 PAYLOAD_TOO_LARGE`, and sanitized `500 INTERNAL_ERROR` with injectable server-side logging.
+- **CI:** GitHub Actions running `npm ci`, Prisma generate/migrate, lint, typecheck, test coverage gates (80% global, 90% backend services), and build for both apps.
 
 - **Architecture & API Contract:** See [`docs/DESIGN.md`](docs/DESIGN.md).
-- **Governance & Rules:** See [`docs/AGENT-RULES.md`](docs/AGENT-RULES.md) and [`docs/frontend-design-rules.md`](docs/frontend-design-rules.md).
+- **Frontend Design System & Tokens:** See [`docs/FRONTEND.md`](docs/FRONTEND.md), [`docs/frontend-design-rules.md`](docs/frontend-design-rules.md), and [`docs/frontend-design-system.json`](docs/frontend-design-system.json).
+- **Governance & Rules:** See [`docs/AGENT-RULES.md`](docs/AGENT-RULES.md).
 
 ## Tech Stack
 
 - **Backend:** Node.js 24.x, TypeScript (strict), Express 5, Prisma ORM, PostgreSQL 16, Zod, JSON Web Tokens, bcryptjs, Jest, Supertest
-- **Frontend:** React 19, Vite, TypeScript (strict), Tailwind CSS v4, Vitest, React Testing Library
+- **Frontend:** React 19, Vite, TypeScript (strict), Tailwind CSS v4, `react-router-dom@7.18.7` (SPA routing, protected routes, `MemoryRouter` test support), Vitest, React Testing Library
 - **Infrastructure & CI:** Docker Compose, GitHub Actions
 
 ## Local Setup
@@ -48,6 +50,7 @@ npm ci
 npx prisma generate
 npx prisma migrate deploy
 npx tsx prisma/seed.ts
+npx tsx prisma/seed-demo.ts   # optional: seeds sample future events (1 sold out)
 ```
 
 Available scripts in `backend/`:
@@ -78,7 +81,7 @@ Available scripts in `frontend/`:
 
 ## Screenshots
 
-_Application UI screenshots will be added once the frontend feature pages are implemented._
+_Screenshots will be added once the Admin UI milestone is also complete._
 
 ## My AI Usage
 
@@ -90,7 +93,7 @@ _Application UI screenshots will be added once the frontend feature pages are im
 ### How AI Was Used
 
 1. **Planning & Prompt Structuring (Claude):** Reviewed requirements and structured the work into incremental milestones with explicit architecture and security guardrails.
-2. **Design & Implementation (Antigravity):** Authored `docs/DESIGN.md`, configured PostgreSQL via Docker Compose and Prisma migrations, implemented Auth, seed, Events, and transactional Bookings endpoints under TDD, configured Jest/Vitest coverage gates, and verified builds and CI.
+2. **Design & Implementation (Antigravity):** Authored `docs/DESIGN.md` and `docs/FRONTEND.md`, configured PostgreSQL via Docker Compose and Prisma migrations, implemented Auth, seed, Events, transactional Bookings, and the user-facing React + Tailwind frontend under TDD, configured Jest/Vitest coverage gates, and verified builds and CI.
 
 ### Reflection on Workflow Impact
 
