@@ -539,4 +539,84 @@ describe('Events API (Part C)', () => {
       expect(res.body.error.code).toBe('FORBIDDEN');
     }
   });
+
+  describe('Event deletion with bookings (Part E)', () => {
+    it('1. deleting an event with any booking, confirmed or cancelled, returns 409', async () => {
+      const app = buildApp();
+
+      const evConfirmed = await createSampleEvent({ eventCode: 'DEL-CONF', seatsAvailable: 5 });
+      const bookConf = await request(app)
+        .post(`/api/events/${evConfirmed.body.event.id}/book`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ tickets: 1 });
+      expect(bookConf.status).toBe(201);
+
+      const delConfirmed = await request(app)
+        .delete(`/api/events/${evConfirmed.body.event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(delConfirmed.status).toBe(409);
+      expect(delConfirmed.body.error.code).toBe('CONFLICT');
+
+      const evCancelled = await createSampleEvent({ eventCode: 'DEL-CANC', seatsAvailable: 5 });
+      const bookCanc = await request(app)
+        .post(`/api/events/${evCancelled.body.event.id}/book`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ tickets: 1 });
+      expect(bookCanc.status).toBe(201);
+
+      const cancelRes = await request(app)
+        .post(`/api/bookings/${bookCanc.body.booking.id}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`);
+      expect(cancelRes.status).toBe(200);
+
+      const delCancelled = await request(app)
+        .delete(`/api/events/${evCancelled.body.event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(delCancelled.status).toBe(409);
+      expect(delCancelled.body.error.code).toBe('CONFLICT');
+    });
+
+    it('2. a delete racing a booking never returns 500', async () => {
+      const app = buildApp();
+
+      for (let i = 0; i < 6; i++) {
+        const ev = await createSampleEvent({
+          eventCode: `RACE-DEL-${i}`,
+          seatsAvailable: 10,
+        });
+        const eventId = ev.body.event.id;
+
+        const [delRes, bookRes] =
+          i % 2 === 0
+            ? await Promise.all([
+                request(app)
+                  .delete(`/api/events/${eventId}`)
+                  .set('Authorization', `Bearer ${adminToken}`),
+                request(app)
+                  .post(`/api/events/${eventId}/book`)
+                  .set('Authorization', `Bearer ${userToken}`)
+                  .send({ tickets: 1 }),
+              ])
+            : await Promise.all([
+                request(app)
+                  .post(`/api/events/${eventId}/book`)
+                  .set('Authorization', `Bearer ${userToken}`)
+                  .send({ tickets: 1 }),
+                request(app)
+                  .delete(`/api/events/${eventId}`)
+                  .set('Authorization', `Bearer ${adminToken}`),
+              ]).then(([b, d]) => [d, b] as const);
+
+        expect(delRes.status).not.toBe(500);
+        expect(bookRes.status).not.toBe(500);
+
+        if (delRes.status === 204) {
+          expect(bookRes.status).toBe(404);
+        } else {
+          expect(delRes.status).toBe(409);
+          expect(bookRes.status).toBe(201);
+        }
+      }
+    });
+  });
 });
