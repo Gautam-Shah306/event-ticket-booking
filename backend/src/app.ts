@@ -24,6 +24,8 @@ export interface AuthGuards {
   requireAdmin: RequestHandler;
 }
 
+export type ErrorLogger = (err: unknown) => void;
+
 export interface CreateAppOptions {
   registerExtraRoutes?: (app: Express, guards: AuthGuards) => void;
   corsOrigin?: string;
@@ -31,6 +33,7 @@ export interface CreateAppOptions {
   jwtSecret?: string;
   jwtExpiresIn?: string;
   clock?: Clock;
+  logger?: ErrorLogger;
 }
 
 export function createApp(options?: CreateAppOptions): Express {

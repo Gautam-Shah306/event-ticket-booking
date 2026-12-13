@@ -147,6 +147,28 @@ describe('Events API (Part C)', () => {
 
     const floatSeats = await createSampleEvent({ eventCode: 'S-2', seatsAvailable: 2.5 });
     expect(floatSeats.status).toBe(400);
+
+    const overMaxPriceCreate = await createSampleEvent({
+      eventCode: 'P-MAX',
+      pricePaise: 10000001,
+    });
+    expect(overMaxPriceCreate.status).toBe(400);
+    expect(overMaxPriceCreate.body.error.code).toBe('VALIDATION_ERROR');
+
+    const overMaxSeatsCreate = await createSampleEvent({
+      eventCode: 'S-MAX',
+      seatsAvailable: 100001,
+    });
+    expect(overMaxSeatsCreate.status).toBe(400);
+    expect(overMaxSeatsCreate.body.error.code).toBe('VALIDATION_ERROR');
+
+    const validForUpdate = await createSampleEvent({ eventCode: 'MAX-UPD' });
+    const overMaxPriceUpdate = await request(buildApp())
+      .put(`/api/events/${validForUpdate.body.event.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ pricePaise: 10000001 });
+    expect(overMaxPriceUpdate.status).toBe(400);
+    expect(overMaxPriceUpdate.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('5. list returns only upcoming events, soonest first', async () => {
@@ -419,7 +441,7 @@ describe('Events API (Part C)', () => {
       .set('Authorization', `Bearer ${userToken}`);
     expect(list.body.events[0].seatsAvailable).toBe(50);
 
-    for (const invalid of [0, -3, 1.5, '10']) {
+    for (const invalid of [0, -3, 1.5, '10', 100001]) {
       const bad = await request(app)
         .post(`/api/events/${id}/add-seats`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -427,6 +449,33 @@ describe('Events API (Part C)', () => {
       expect(bad.status).toBe(400);
       expect(bad.body.error.code).toBe('VALIDATION_ERROR');
     }
+
+    const cappedEvent = await createSampleEvent({ eventCode: 'CAP-1', seatsAvailable: 99990 });
+    const exceedCap = await request(app)
+      .post(`/api/events/${cappedEvent.body.event.id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 11 });
+    expect(exceedCap.status).toBe(409);
+    expect(exceedCap.body.error.code).toBe('CONFLICT');
+
+    // Concurrent add-seats racing near the 100000 cap must never exceed 100000
+    const raceCap = await createSampleEvent({ eventCode: 'CAP-RACE', seatsAvailable: 99990 });
+    const [rCap1, rCap2] = await Promise.all([
+      request(app)
+        .post(`/api/events/${raceCap.body.event.id}/add-seats`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ seats: 8 }),
+      request(app)
+        .post(`/api/events/${raceCap.body.event.id}/add-seats`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ seats: 8 }),
+    ]);
+    expect([rCap1.status, rCap2.status].sort()).toEqual([200, 409]);
+
+    const afterCap = await getTestPrisma().event.findUnique({
+      where: { id: raceCap.body.event.id },
+    });
+    expect(afterCap?.seatsAvailable).toBe(99998);
 
     const unknown = await request(app)
       .post('/api/events/00000000-0000-4000-8000-000000000000/add-seats')

@@ -23,11 +23,14 @@ describe('Walking skeleton', () => {
     });
   });
 
-  it('returns 500 without internal details on an unexpected error', async () => {
+  it('returns 500 without internal details on an unexpected error and logs server-side', async () => {
+    const logger = jest.fn();
+    const thrown = new Error('secret-db-connection-string');
     const app = createApp({
+      logger,
       registerExtraRoutes: (expressApp) => {
         expressApp.get('/api/boom', () => {
-          throw new Error('secret-db-connection-string');
+          throw thrown;
         });
       },
     });
@@ -43,6 +46,8 @@ describe('Walking skeleton', () => {
     });
     expect(JSON.stringify(res.body)).not.toContain('secret-db-connection-string');
     expect(JSON.stringify(res.body)).not.toContain('stack');
+    expect(logger).toHaveBeenCalledTimes(1);
+    expect(logger).toHaveBeenCalledWith(thrown);
   });
 
   it('returns 400 VALIDATION_ERROR for malformed JSON', async () => {
