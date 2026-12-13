@@ -2,7 +2,7 @@ import { MAX_SEATS } from '../config/limits';
 import type { BookingRepository } from '../repositories/booking.repository';
 import type { Clock } from '../types/auth';
 import type { BookingRecord } from '../types/booking';
-import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors';
 
 export class BookingService {
   constructor(
@@ -52,6 +52,41 @@ export class BookingService {
         status: 'CONFIRMED',
         bookedAt: now,
       });
+    });
+  }
+
+  async getMyBookings(userId: string): Promise<BookingRecord[]> {
+    return this.bookingRepo.findByUserId(userId);
+  }
+
+  async cancelBooking(userId: string, bookingId: string): Promise<BookingRecord> {
+    const now = this.clock();
+
+    return this.bookingRepo.withTransaction(async (tx) => {
+      const booking = await tx.findBookingById(bookingId);
+      if (!booking) {
+        throw new NotFoundError('Booking not found');
+      }
+
+      if (booking.userId !== userId) {
+        throw new ForbiddenError('Only the booking owner can cancel this booking');
+      }
+
+      if (booking.status !== 'CONFIRMED') {
+        throw new ConflictError('Booking is already cancelled');
+      }
+
+      if (booking.event.startsAt.getTime() <= now.getTime()) {
+        throw new ConflictError('Cannot cancel booking after event has started');
+      }
+
+      const cancelled = await tx.cancelBookingIfConfirmed(bookingId, now);
+      if (!cancelled) {
+        throw new ConflictError('Booking is already cancelled');
+      }
+
+      await tx.incrementEventSeats(booking.eventId, booking.tickets);
+      return cancelled;
     });
   }
 }

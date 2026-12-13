@@ -11,6 +11,7 @@ import { PrismaEventRepository } from './repositories/event.repository';
 import { getPrismaClient } from './repositories/prisma';
 import { PrismaUserRepository } from './repositories/user.repository';
 import { createAuthRouter } from './routes/auth.routes';
+import { createBookingRouter } from './routes/booking.routes';
 import { createEventRouter } from './routes/event.routes';
 import { healthRouter } from './routes/health.routes';
 import {
@@ -75,6 +76,7 @@ export function createApp(options?: CreateAppOptions): Express {
     '/api/events',
     createEventRouter(eventController, bookingController, authenticate, requireAdmin),
   );
+  app.use('/api/bookings', createBookingRouter(bookingController, authenticate));
   options?.registerExtraRoutes?.(app, { authenticate, requireAdmin });
 
   app.use(notFoundHandler);

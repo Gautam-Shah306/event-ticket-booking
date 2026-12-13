@@ -18,4 +18,23 @@ export class BookingController {
     );
     res.status(201).json({ booking });
   };
+
+  listMine = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+    const bookings = await this.bookingService.getMyBookings(req.user.sub);
+    res.status(200).json({ bookings });
+  };
+
+  cancel = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required');
+    }
+    const booking = await this.bookingService.cancelBooking(
+      req.user.sub,
+      String(req.params.id),
+    );
+    res.status(200).json({ booking });
+  };
 }

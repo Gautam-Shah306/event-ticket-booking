@@ -26,7 +26,7 @@ interface BookingWithEventRow {
   event: BookingEventSummary;
 }
 
-function mapBookingRow(row: BookingWithEventRow): BookingRecord {
+function mapBookingRow(row: BookingWithEventRow): BookingRecord & { event: BookingEventSummary } {
   return {
     id: row.id,
     userId: row.userId,
@@ -48,10 +48,14 @@ export interface BookingTxRepository {
     now: Date,
   ): Promise<EventRecord | null>;
   createBooking(input: CreateBookingRepoInput): Promise<BookingRecord>;
+  findBookingById(id: string): Promise<(BookingRecord & { event: BookingEventSummary }) | null>;
+  cancelBookingIfConfirmed(id: string, cancelledAt: Date): Promise<BookingRecord | null>;
+  incrementEventSeats(eventId: string, tickets: number): Promise<void>;
 }
 
 export interface BookingRepository {
   withTransaction<T>(fn: (tx: BookingTxRepository) => Promise<T>): Promise<T>;
+  findByUserId(userId: string): Promise<BookingRecord[]>;
 }
 
 class PrismaBookingTxRepository implements BookingTxRepository {
@@ -98,6 +102,41 @@ class PrismaBookingTxRepository implements BookingTxRepository {
     });
     return mapBookingRow(created);
   }
+
+  async findBookingById(
+    id: string,
+  ): Promise<(BookingRecord & { event: BookingEventSummary }) | null> {
+    if (!UUID_REGEX.test(id)) {
+      return null;
+    }
+    const row = await this.tx.booking.findUnique({
+      where: { id },
+      include: { event: { select: bookingEventSelect } },
+    });
+    return row ? mapBookingRow(row) : null;
+  }
+
+  async cancelBookingIfConfirmed(id: string, cancelledAt: Date): Promise<BookingRecord | null> {
+    const updated = await this.tx.booking.updateMany({
+      where: { id, status: 'CONFIRMED' },
+      data: { status: 'CANCELLED', cancelledAt },
+    });
+    if (updated.count === 0) {
+      return null;
+    }
+    const row = await this.tx.booking.findUniqueOrThrow({
+      where: { id },
+      include: { event: { select: bookingEventSelect } },
+    });
+    return mapBookingRow(row);
+  }
+
+  async incrementEventSeats(eventId: string, tickets: number): Promise<void> {
+    await this.tx.event.update({
+      where: { id: eventId },
+      data: { seatsAvailable: { increment: tickets } },
+    });
+  }
 }
 
 export class PrismaBookingRepository implements BookingRepository {
@@ -105,5 +144,14 @@ export class PrismaBookingRepository implements BookingRepository {
 
   async withTransaction<T>(fn: (tx: BookingTxRepository) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async (tx) => fn(new PrismaBookingTxRepository(tx)));
+  }
+
+  async findByUserId(userId: string): Promise<BookingRecord[]> {
+    const rows = await this.prisma.booking.findMany({
+      where: { userId },
+      orderBy: { bookedAt: 'desc' },
+      include: { event: { select: bookingEventSelect } },
+    });
+    return rows.map(mapBookingRow);
   }
 }
