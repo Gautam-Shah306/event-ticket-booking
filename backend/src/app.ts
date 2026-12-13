@@ -10,8 +10,14 @@ export interface CreateAppOptions {
 
 export function createApp(options?: CreateAppOptions): Express {
   const app = express();
-  app.use(cors());
-  app.use(express.json());
+  const rawOrigin = options?.corsOrigin ?? process.env.CORS_ORIGIN ?? 'http://localhost:5173';
+  const allowedOrigins = rawOrigin
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  app.use(cors({ origin: allowedOrigins }));
+  app.use(express.json({ limit: '100kb' }));
 
   app.use('/api/health', healthRouter);
   options?.registerExtraRoutes?.(app);
