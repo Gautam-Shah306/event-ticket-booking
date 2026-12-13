@@ -1,7 +1,7 @@
 export function App() {
   return (
-    <main className="min-h-screen bg-stone-50 text-stone-900">
-      <div className="mx-auto max-w-5xl px-6 py-12">
+    <main className="min-h-screen bg-surface-primary text-text-primary">
+      <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
         <h1 className="text-2xl font-semibold tracking-tight">Event Ticket Booking System</h1>
       </div>
     </main>
