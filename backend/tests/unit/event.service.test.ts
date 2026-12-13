@@ -40,6 +40,7 @@ function makeMockRepo(initial: EventRecord[] = []): jest.Mocked<EventRepository>
       items.set(id, updated);
       return updated;
     }),
+    hasBookings: jest.fn(async (_id: string) => false),
     delete: jest.fn(async (id) => items.delete(id)),
     addSeats: jest.fn(async (id, seats, maxSeats) => {
       const existing = items.get(id);
@@ -114,5 +115,14 @@ describe('EventService unit tests', () => {
     const nearCapRepo = makeMockRepo([makeEvent({ id: 'evt-cap', seatsAvailable: 99990 })]);
     const nearCapService = new EventService(nearCapRepo, () => fixedNow);
     await expect(nearCapService.addSeats('evt-cap', 11)).rejects.toThrow(ConflictError);
+  });
+
+  it('deleteEvent refuses deletion when event has bookings', async () => {
+    const repo = makeMockRepo([makeEvent({ id: 'evt-1' })]);
+    repo.hasBookings.mockResolvedValueOnce(true);
+    const service = new EventService(repo, () => fixedNow);
+
+    await expect(service.deleteEvent('evt-1')).rejects.toThrow(ConflictError);
+    expect(repo.delete).not.toHaveBeenCalled();
   });
 });

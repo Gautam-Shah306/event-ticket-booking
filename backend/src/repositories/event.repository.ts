@@ -19,6 +19,7 @@ export interface EventRepository {
   findUpcoming(now: Date): Promise<EventRecord[]>;
   searchUpcoming(now: Date, query: EventSearchQuery): Promise<EventRecord[]>;
   update(id: string, input: UpdateEventInput): Promise<EventRecord | null>;
+  hasBookings(id: string): Promise<boolean>;
   delete(id: string): Promise<boolean>;
   addSeats(id: string, seats: number, maxSeats: number): Promise<AddSeatsResult>;
 }
@@ -129,6 +130,14 @@ export class PrismaEventRepository implements EventRepository {
     }
   }
 
+  async hasBookings(id: string): Promise<boolean> {
+    if (!UUID_REGEX.test(id)) {
+      return false;
+    }
+    const count = await this.prisma.booking.count({ where: { eventId: id } });
+    return count > 0;
+  }
+
   async delete(id: string): Promise<boolean> {
     try {
       await this.prisma.event.delete({ where: { id } });
@@ -136,6 +145,9 @@ export class PrismaEventRepository implements EventRepository {
     } catch (err) {
       if (isNotFoundPrismaError(err)) {
         return false;
+      }
+      if (isPrismaError(err, 'P2003')) {
+        throw new ConflictError('Cannot delete event with existing bookings');
       }
       throw err;
     }

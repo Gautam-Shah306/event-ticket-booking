@@ -81,6 +81,9 @@ export class EventService {
   }
 
   async deleteEvent(id: string): Promise<void> {
+    if (await this.eventRepo.hasBookings(id)) {
+      throw new ConflictError('Cannot delete event with existing bookings');
+    }
     const deleted = await this.eventRepo.delete(id);
     if (!deleted) {
       throw new NotFoundError('Event not found');
