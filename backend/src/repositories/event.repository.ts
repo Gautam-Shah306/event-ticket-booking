@@ -7,6 +7,11 @@ import type {
 } from '../types/event';
 import { ConflictError } from '../utils/errors';
 
+export type AddSeatsResult =
+  | { status: 'UPDATED'; event: EventRecord }
+  | { status: 'NOT_FOUND' }
+  | { status: 'LIMIT_EXCEEDED' };
+
 export interface EventRepository {
   create(input: CreateEventInput): Promise<EventRecord>;
   findByEventCode(eventCode: string): Promise<EventRecord | null>;
@@ -15,8 +20,10 @@ export interface EventRepository {
   searchUpcoming(now: Date, query: EventSearchQuery): Promise<EventRecord[]>;
   update(id: string, input: UpdateEventInput): Promise<EventRecord | null>;
   delete(id: string): Promise<boolean>;
-  addSeats(id: string, seats: number): Promise<EventRecord | null>;
+  addSeats(id: string, seats: number, maxSeats: number): Promise<AddSeatsResult>;
 }
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isPrismaError(err: unknown, code: string): boolean {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === code;
@@ -134,17 +141,26 @@ export class PrismaEventRepository implements EventRepository {
     }
   }
 
-  async addSeats(id: string, seats: number): Promise<EventRecord | null> {
-    try {
-      return await this.prisma.event.update({
-        where: { id },
-        data: { seatsAvailable: { increment: seats } },
-      });
-    } catch (err) {
-      if (isNotFoundPrismaError(err)) {
-        return null;
-      }
-      throw err;
+  async addSeats(id: string, seats: number, maxSeats: number): Promise<AddSeatsResult> {
+    if (!UUID_REGEX.test(id)) {
+      return { status: 'NOT_FOUND' };
     }
+
+    const updatedRows = await this.prisma.$queryRaw<EventRecord[]>`
+      UPDATE "Event"
+      SET "seatsAvailable" = "seatsAvailable" + ${seats},
+          "updatedAt" = NOW()
+      WHERE "id" = ${id}::uuid
+        AND "seatsAvailable" + ${seats} <= ${maxSeats}
+      RETURNING *
+    `;
+
+    const updated = updatedRows[0];
+    if (updated) {
+      return { status: 'UPDATED', event: updated };
+    }
+
+    const existing = await this.findById(id);
+    return existing ? { status: 'LIMIT_EXCEEDED' } : { status: 'NOT_FOUND' };
   }
 }

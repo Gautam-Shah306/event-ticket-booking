@@ -41,12 +41,15 @@ function makeMockRepo(initial: EventRecord[] = []): jest.Mocked<EventRepository>
       return updated;
     }),
     delete: jest.fn(async (id) => items.delete(id)),
-    addSeats: jest.fn(async (id, seats) => {
+    addSeats: jest.fn(async (id, seats, maxSeats) => {
       const existing = items.get(id);
-      if (!existing) return null;
+      if (!existing) return { status: 'NOT_FOUND' as const };
+      if (existing.seatsAvailable + seats > maxSeats) {
+        return { status: 'LIMIT_EXCEEDED' as const };
+      }
       const updated = { ...existing, seatsAvailable: existing.seatsAvailable + seats };
       items.set(id, updated);
-      return updated;
+      return { status: 'UPDATED' as const, event: updated };
     }),
   };
 }
@@ -96,15 +99,20 @@ describe('EventService unit tests', () => {
     );
   });
 
-  it('addSeats rejects non-positive or non-integer seats and handles missing event', async () => {
+  it('addSeats rejects invalid values, handles missing event, and enforces 100000 cap', async () => {
     const repo = makeMockRepo([makeEvent({ id: 'evt-1', seatsAvailable: 10 })]);
     const service = new EventService(repo, () => fixedNow);
 
     await expect(service.addSeats('evt-1', 0)).rejects.toThrow(ValidationError);
     await expect(service.addSeats('evt-1', 1.5)).rejects.toThrow(ValidationError);
+    await expect(service.addSeats('evt-1', 100001)).rejects.toThrow(ValidationError);
     await expect(service.addSeats('missing', 5)).rejects.toThrow(NotFoundError);
 
     const added = await service.addSeats('evt-1', 5);
     expect(added.seatsAvailable).toBe(15);
+
+    const nearCapRepo = makeMockRepo([makeEvent({ id: 'evt-cap', seatsAvailable: 99990 })]);
+    const nearCapService = new EventService(nearCapRepo, () => fixedNow);
+    await expect(nearCapService.addSeats('evt-cap', 11)).rejects.toThrow(ConflictError);
   });
 });

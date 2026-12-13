@@ -4,7 +4,7 @@ import express, { type Express, type RequestHandler } from 'express';
 import { AuthController } from './controllers/auth.controller';
 import { EventController } from './controllers/event.controller';
 import { createAuthenticateMiddleware, requireAdmin } from './middleware/auth.middleware';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { createErrorHandler, notFoundHandler, type ErrorLogger } from './middleware/errorHandler';
 import { PrismaEventRepository } from './repositories/event.repository';
 import { getPrismaClient } from './repositories/prisma';
 import { PrismaUserRepository } from './repositories/user.repository';
@@ -23,8 +23,6 @@ export interface AuthGuards {
   authenticate: RequestHandler;
   requireAdmin: RequestHandler;
 }
-
-export type ErrorLogger = (err: unknown) => void;
 
 export interface CreateAppOptions {
   registerExtraRoutes?: (app: Express, guards: AuthGuards) => void;
@@ -70,7 +68,7 @@ export function createApp(options?: CreateAppOptions): Express {
   options?.registerExtraRoutes?.(app, { authenticate, requireAdmin });
 
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createErrorHandler(options?.logger));
 
   return app;
 }

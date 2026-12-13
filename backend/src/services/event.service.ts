@@ -1,3 +1,4 @@
+import { MAX_SEATS } from '../config/limits';
 import type { EventRepository } from '../repositories/event.repository';
 import type { Clock } from '../types/auth';
 import type {
@@ -87,13 +88,16 @@ export class EventService {
   }
 
   async addSeats(id: string, seats: number): Promise<EventRecord> {
-    if (!Number.isInteger(seats) || seats < 1) {
-      throw new ValidationError('seats must be a positive integer');
+    if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS) {
+      throw new ValidationError(`seats must be an integer between 1 and ${MAX_SEATS}`);
     }
-    const updated = await this.eventRepo.addSeats(id, seats);
-    if (!updated) {
+    const result = await this.eventRepo.addSeats(id, seats, MAX_SEATS);
+    if (result.status === 'NOT_FOUND') {
       throw new NotFoundError('Event not found');
     }
-    return updated;
+    if (result.status === 'LIMIT_EXCEEDED') {
+      throw new ConflictError(`seatsAvailable cannot exceed ${MAX_SEATS}`);
+    }
+    return result.event;
   }
 }
