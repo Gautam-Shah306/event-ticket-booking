@@ -2,9 +2,11 @@ import type { PrismaClient } from '@prisma/client';
 import cors from 'cors';
 import express, { type Express, type RequestHandler } from 'express';
 import { AuthController } from './controllers/auth.controller';
+import { BookingController } from './controllers/booking.controller';
 import { EventController } from './controllers/event.controller';
 import { createAuthenticateMiddleware, requireAdmin } from './middleware/auth.middleware';
 import { createErrorHandler, notFoundHandler, type ErrorLogger } from './middleware/errorHandler';
+import { PrismaBookingRepository } from './repositories/booking.repository';
 import { PrismaEventRepository } from './repositories/event.repository';
 import { getPrismaClient } from './repositories/prisma';
 import { PrismaUserRepository } from './repositories/user.repository';
@@ -16,6 +18,7 @@ import {
   BcryptPasswordHasher,
   JwtTokenService,
 } from './services/auth.service';
+import { BookingService } from './services/booking.service';
 import { EventService } from './services/event.service';
 import type { Clock } from './types/auth';
 
@@ -60,11 +63,18 @@ export function createApp(options?: CreateAppOptions): Express {
   const eventService = new EventService(eventRepo, clock);
   const eventController = new EventController(eventService);
 
+  const bookingRepo = new PrismaBookingRepository(prisma);
+  const bookingService = new BookingService(bookingRepo, clock);
+  const bookingController = new BookingController(bookingService);
+
   const authenticate = createAuthenticateMiddleware(tokenService);
 
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter(authController));
-  app.use('/api/events', createEventRouter(eventController, authenticate, requireAdmin));
+  app.use(
+    '/api/events',
+    createEventRouter(eventController, bookingController, authenticate, requireAdmin),
+  );
   options?.registerExtraRoutes?.(app, { authenticate, requireAdmin });
 
   app.use(notFoundHandler);
