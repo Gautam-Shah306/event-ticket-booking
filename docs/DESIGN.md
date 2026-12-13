@@ -184,7 +184,7 @@ event-ticket-booking/
   - `404` — Route or target resource not found (`NOT_FOUND`)
   - `409` — Business rule conflict (duplicate email/eventCode, insufficient seats, past event operation, already cancelled, event has bookings) (`CONFLICT`)
   - `413` — Request body exceeds size limit (`PAYLOAD_TOO_LARGE`)
-  - `500` — Unexpected internal error (`{ error: { code: "INTERNAL_ERROR", message: "Internal server error" } }`, never leaking stack traces or DB internals)
+  - `500` — Unexpected internal error (`{ error: { code: "INTERNAL_ERROR", message: "Internal server error" } }`, logged server-side via an injectable logger and never leaking stack traces or DB internals)
 
 ### 5.2 Endpoints
 
@@ -263,8 +263,8 @@ Event response DTO shape:
     ```
     - `eventCode`: non-empty trimmed string, stored uppercase
     - `startsAt`: ISO-8601 UTC datetime strictly in the future (`startsAt > now`)
-    - `pricePaise`: JSON integer `>= 0`
-    - `seatsAvailable`: JSON integer `>= 1`
+    - `pricePaise`: JSON integer `0 <= pricePaise <= 10000000`
+    - `seatsAvailable`: JSON integer `1 <= seatsAvailable <= 100000`
   - **Response `201`:** `{ "event": <EventDTO> }`
   - **Errors:** `400` (invalid payload or `startsAt <= now`), `401`, `403`, `409` (duplicate `eventCode`, case-insensitive)
 
@@ -303,9 +303,10 @@ Event response DTO shape:
     ```json
     { "seats": 50 }
     ```
-    - `seats`: strict JSON integer `>= 1` (rejects floats, strings, zero, negatives)
+    - `seats`: strict JSON integer `1 <= seats <= 100000` (rejects floats, strings, zero, negatives, or `> 100000` with `400`)
+    - Atomically refuses to push `seatsAvailable` above `100000` (`409 CONFLICT`)
   - **Response `200`:** `{ "event": <EventDTO> }`
-  - **Errors:** `400`, `401`, `403`, `404`
+  - **Errors:** `400`, `401`, `403`, `404`, `409` (`CONFLICT` — resulting `seatsAvailable` would exceed `100000`)
 
 #### Bookings (All require JWT)
 
