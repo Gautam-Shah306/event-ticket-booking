@@ -345,6 +345,32 @@ describe('Events API (Part C)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ name: 'Nope' });
     expect(unknown.status).toBe(404);
+
+    const invalidPut = await request(app)
+      .put('/api/events/not-a-uuid')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Nope' });
+    expect(invalidPut.status).toBe(404);
+
+    // Direct repository P2002 guard check on duplicate eventCode insert & update
+    const { PrismaEventRepository } = await import('../../src/repositories/event.repository');
+    const repo = new PrismaEventRepository(getTestPrisma());
+    await expect(
+      repo.create({
+        eventCode: 'UPD-1',
+        name: 'Dup',
+        venue: 'V',
+        category: 'concert',
+        startsAt: new Date('2027-05-01T10:00:00.000Z'),
+        pricePaise: 1000,
+        seatsAvailable: 10,
+      }),
+    ).rejects.toThrow('Event code already exists');
+
+    const second = await createSampleEvent({ eventCode: 'UPD-2' });
+    await expect(repo.update(second.body.event.id, { eventCode: 'UPD-1' })).rejects.toThrow(
+      'Event code already exists',
+    );
   });
 
   it('8. DELETE returns 204; unknown id returns 404', async () => {
@@ -362,6 +388,12 @@ describe('Events API (Part C)', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(missing.status).toBe(404);
     expect(missing.body.error.code).toBe('NOT_FOUND');
+
+    const invalidUuid = await request(app)
+      .delete('/api/events/not-a-uuid')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(invalidUuid.status).toBe(404);
+    expect(invalidUuid.body.error.code).toBe('NOT_FOUND');
   });
 
   it('9. add-seats increases seats atomically; invalid values return 400; unknown id returns 404', async () => {
@@ -401,6 +433,12 @@ describe('Events API (Part C)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ seats: 5 });
     expect(unknown.status).toBe(404);
+
+    const invalidAddSeats = await request(app)
+      .post('/api/events/not-a-uuid/add-seats')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 5 });
+    expect(invalidAddSeats.status).toBe(404);
   });
 
   it('10. every event route returns 401 without token; every admin route returns 403 for USER', async () => {

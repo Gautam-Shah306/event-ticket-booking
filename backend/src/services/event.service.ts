@@ -6,34 +6,94 @@ import type {
   EventSearchQuery,
   UpdateEventInput,
 } from '../types/event';
+import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 
 export class EventService {
   constructor(
-    private readonly _eventRepo: EventRepository,
-    private readonly _clock: Clock = () => new Date(),
+    private readonly eventRepo: EventRepository,
+    private readonly clock: Clock = () => new Date(),
   ) {}
 
-  async createEvent(_input: CreateEventInput): Promise<EventRecord> {
-    throw new Error('Not implemented');
+  async createEvent(input: CreateEventInput): Promise<EventRecord> {
+    const now = this.clock();
+    if (input.startsAt.getTime() <= now.getTime()) {
+      throw new ValidationError('Event start time must be in the future');
+    }
+
+    const normalizedCode = input.eventCode.trim().toUpperCase();
+    const existing = await this.eventRepo.findByEventCode(normalizedCode);
+    if (existing) {
+      throw new ConflictError('Event code already exists');
+    }
+
+    return this.eventRepo.create({
+      ...input,
+      eventCode: normalizedCode,
+    });
   }
 
   async listUpcomingEvents(): Promise<EventRecord[]> {
-    throw new Error('Not implemented');
+    return this.eventRepo.findUpcoming(this.clock());
   }
 
-  async searchUpcomingEvents(_query: EventSearchQuery): Promise<EventRecord[]> {
-    throw new Error('Not implemented');
+  async searchUpcomingEvents(query: EventSearchQuery): Promise<EventRecord[]> {
+    if (query.from && query.to && query.from > query.to) {
+      throw new ValidationError('from must not be after to');
+    }
+    if (
+      query.minPrice !== undefined &&
+      query.maxPrice !== undefined &&
+      query.minPrice > query.maxPrice
+    ) {
+      throw new ValidationError('minPrice must not exceed maxPrice');
+    }
+    return this.eventRepo.searchUpcoming(this.clock(), query);
   }
 
-  async updateEvent(_id: string, _input: UpdateEventInput): Promise<EventRecord> {
-    throw new Error('Not implemented');
+  async updateEvent(id: string, input: UpdateEventInput): Promise<EventRecord> {
+    const existing = await this.eventRepo.findById(id);
+    if (!existing) {
+      throw new NotFoundError('Event not found');
+    }
+
+    if (input.startsAt !== undefined && input.startsAt.getTime() <= this.clock().getTime()) {
+      throw new ValidationError('Event start time must be in the future');
+    }
+
+    const updateData: UpdateEventInput = { ...input };
+    if (input.eventCode !== undefined) {
+      const normalizedCode = input.eventCode.trim().toUpperCase();
+      if (normalizedCode !== existing.eventCode) {
+        const duplicate = await this.eventRepo.findByEventCode(normalizedCode);
+        if (duplicate) {
+          throw new ConflictError('Event code already exists');
+        }
+      }
+      updateData.eventCode = normalizedCode;
+    }
+
+    const updated = await this.eventRepo.update(id, updateData);
+    if (!updated) {
+      throw new NotFoundError('Event not found');
+    }
+    return updated;
   }
 
-  async deleteEvent(_id: string): Promise<void> {
-    throw new Error('Not implemented');
+  async deleteEvent(id: string): Promise<void> {
+    const deleted = await this.eventRepo.delete(id);
+    if (!deleted) {
+      throw new NotFoundError('Event not found');
+    }
   }
 
-  async addSeats(_id: string, _seats: number): Promise<EventRecord> {
-    throw new Error('Not implemented');
+  async addSeats(id: string, seats: number): Promise<EventRecord> {
+    if (!Number.isInteger(seats) || seats < 1) {
+      throw new ValidationError('seats must be a positive integer');
+    }
+    const updated = await this.eventRepo.addSeats(id, seats);
+    if (!updated) {
+      throw new NotFoundError('Event not found');
+    }
+    return updated;
   }
 }
