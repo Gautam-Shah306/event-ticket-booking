@@ -80,7 +80,7 @@ erDiagram
 
 - **`User.role`:** Always `USER` on public registration. `ADMIN` accounts are created only via a database seed script (`prisma/seed.ts`).
 - **`Event.eventCode`:** Normalized to trimmed uppercase before uniqueness checks and persistence, guaranteeing case-insensitive uniqueness.
-- **`Event.startsAt`:** Stored in UTC. Creating an event with `startsAt <= now` is rejected (`400` or `409`? Validation/business rule: rejected with `400 VALIDATION_ERROR` or `409` — standardized below as `400` for invalid past date on create/update, `409` when booking/cancelling an already started event).
+- **`Event.startsAt`:** Stored in UTC. Creating or updating an event with `startsAt <= now` is rejected with `400 VALIDATION_ERROR`. Booking an event or cancelling a booking when `startsAt <= now` is rejected with `409 CONFLICT`.
 - **Atomic seat decrement on booking:** Executed inside a single database transaction using a conditional update (`UPDATE events SET seats_available = seats_available - :tickets WHERE id = :id AND seats_available >= :tickets`) so concurrent requests cannot oversell seats.
 - **Atomic cancellation:** Executed inside a single database transaction that conditionally transitions `status` from `CONFIRMED` to `CANCELLED` (`WHERE id = :id AND status = 'CONFIRMED'`) and increments `seatsAvailable` by `tickets`. Prevents double-cancellation races.
 - **Event deletion guard:** Deleting an event that has **any** booking record (whether `CONFIRMED` or `CANCELLED`) returns `409 CONFLICT`.
@@ -175,11 +175,12 @@ event-ticket-booking/
 ```
 
 - **Status Code Policy:**
-  - `400` — Schema/input validation failure (Zod)
-  - `401` — Missing/invalid/expired JWT or wrong login credentials
-  - `403` — Authenticated user lacks required role or ownership
-  - `404` — Route or target resource not found
-  - `409` — Business rule conflict (duplicate email/eventCode, insufficient seats, past event operation, already cancelled, event has bookings)
+  - `400` — Schema/input validation failure (Zod) or malformed JSON request body (`VALIDATION_ERROR`)
+  - `401` — Missing/invalid/expired JWT or wrong login credentials (`UNAUTHORIZED`)
+  - `403` — Authenticated user lacks required role or ownership (`FORBIDDEN`)
+  - `404` — Route or target resource not found (`NOT_FOUND`)
+  - `409` — Business rule conflict (duplicate email/eventCode, insufficient seats, past event operation, already cancelled, event has bookings) (`CONFLICT`)
+  - `413` — Request body exceeds size limit (`PAYLOAD_TOO_LARGE`)
   - `500` — Unexpected internal error (`{ error: { code: "INTERNAL_ERROR", message: "Internal server error" } }`, never leaking stack traces or DB internals)
 
 ### 5.2 Endpoints
@@ -201,8 +202,8 @@ event-ticket-booking/
     ```
     - `name`: non-empty trimmed string (1–100 chars)
     - `email`: valid email, normalized lowercase
-    - `password`: string (min 8 chars)
-    - Any client-supplied `role` is ignored or rejected; created user always has `role: "USER"`.
+    - `password`: string (min 8 chars, max 72 UTF-8 bytes)
+    - Any client-supplied `role` is ignored; created user always has `role: "USER"`.
   - **Response `201`:**
     ```json
     {
